@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>과일 베기</title>
+
+<style>
+/* =========================
+   기본 설정
+========================= */
+*{
+    margin:0;
+    padding:0;
+    box-sizing:border-box;
+    user-select:none;
+}
+
+body{
+    overflow:hidden;
+    font-family:'Pretendard',sans-serif;
+    background:
+        radial-gradient(circle at top,#2b3b8f 0%,#0d102a 45%,#02030b 100%);
+    color:white;
+}
+
+/* =========================
+   우주 배경 별
+========================= */
+#stars{
+    position:fixed;
+    inset:0;
+    overflow:hidden;
+    z-index:-1;
+}
+
+.star{
+    position:absolute;
+    background:white;
+    border-radius:50%;
+    opacity:0.8;
+    animation:twinkle 3s infinite alternate;
+}
+
+@keyframes twinkle{
+    from{opacity:0.2;}
+    to{opacity:1;}
+}
+
+/* =========================
+   게임 영역
+========================= */
+#game{
+    width:100%;
+    height:100vh;
+    position:relative;
+    overflow:hidden;
+}
+
+/* =========================
+   상단 정보창
+========================= */
+#hud{
+    position:absolute;
+    top:15px;
+    left:50%;
+    transform:translateX(-50%);
+    display:flex;
+    gap:25px;
+    z-index:100;
+    padding:15px 25px;
+
+    background:rgba(255,255,255,0.08);
+    backdrop-filter:blur(12px);
+
+    border-radius:20px;
+    border:1px solid rgba(255,255,255,0.2);
+
+    box-shadow:0 0 25px rgba(0,255,255,0.4);
+}
+
+.info{
+    min-width:130px;
+    text-align:center;
+}
+
+.label{
+    font-size:16px;
+    color:#9edcff;
+}
+
+.value{
+    font-size:36px;
+    font-weight:bold;
+    text-shadow:0 0 10px cyan;
+}
+
+/* =========================
+   과일 / 폭탄
+========================= */
+.item{
+    position:absolute;
+    width:80px;
+    height:80px;
+    font-size:60px;
+
+    display:flex;
+    align-items:center;
+    justify-content:center;
+
+    cursor:pointer;
+
+    transition:transform 0.1s;
+}
+
+.item:hover{
+    transform:scale(1.1);
+}
+
+.fruit{
+    filter:drop-shadow(0 0 10px gold);
+}
+
+.bomb{
+    filter:drop-shadow(0 0 12px red);
+}
+
+/* =========================
+   베기 효과
+========================= */
+.slice{
+    animation:sliceAnim 0.4s forwards;
+}
+
+@keyframes sliceAnim{
+    0%{
+        transform:scale(1) rotate(0deg);
+        opacity:1;
+    }
+
+    100%{
+        transform:scale(1.8) rotate(180deg);
+        opacity:0;
+    }
+}
+
+/* =========================
+   시작 / 종료 화면
+========================= */
+#overlay{
+    position:absolute;
+    inset:0;
+
+    background:rgba(0,0,0,0.72);
+
+    display:flex;
+    justify-content:center;
+    align-items:center;
+
+    z-index:200;
+}
+
+.panel{
+    width:450px;
+    text-align:center;
+
+    padding:40px;
+
+    border-radius:30px;
+
+    background:rgba(10,15,45,0.92);
+
+    border:1px solid rgba(255,255,255,0.2);
+
+    box-shadow:
+        0 0 35px rgba(0,255,255,0.35),
+        inset 0 0 20px rgba(255,255,255,0.05);
+}
+
+h1{
+    font-size:48px;
+    margin-bottom:20px;
+
+    text-shadow:0 0 15px cyan;
+}
+
+.desc{
+    margin:10px 0;
+    font-size:20px;
+    color:#d8f0ff;
+}
+
+button{
+    margin-top:25px;
+
+    border:none;
+
+    padding:16px 40px;
+
+    border-radius:50px;
+
+    font-size:24px;
+    font-weight:bold;
+
+    color:white;
+
+    cursor:pointer;
+
+    background:
+        linear-gradient(45deg,#00d0ff,#8f2dff);
+
+    box-shadow:0 0 20px rgba(0,255,255,0.5);
+
+    transition:0.2s;
+}
+
+button:hover{
+    transform:scale(1.08);
+}
+
+#result{
+    margin-top:20px;
+    font-size:22px;
+    line-height:1.8;
+}
+
+/* =========================
+   마우스 칼 효과
+========================= */
+#blade{
+    position:fixed;
+    width:30px;
+    height:30px;
+    border-radius:50%;
+    pointer-events:none;
+
+    background:
+        radial-gradient(circle,
+        rgba(255,255,255,0.95),
+        rgba(0,255,255,0.1));
+
+    transform:translate(-50%,-50%);
+
+    box-shadow:0 0 25px cyan;
+
+    z-index:500;
+}
+</style>
+</head>
+<body>
+
+<!-- 우주 별 배경 -->
+<div id="stars"></div>
+
+<!-- 마우스 효과 -->
+<div id="blade"></div>
+
+<!-- 게임 영역 -->
+<div id="game">
+
+    <!-- 상단 점수판 -->
+    <div id="hud">
+
+        <div class="info">
+            <div class="label">점수</div>
+            <div class="value" id="score">0</div>
+        </div>
+
+        <div class="info">
+            <div class="label">생명</div>
+            <div class="value" id="life">3</div>
+        </div>
+
+        <div class="info">
+            <div class="label">남은 시간</div>
+            <div class="value" id="time">180</div>
+        </div>
+
+    </div>
+
+    <!-- 시작 / 종료 화면 -->
+    <div id="overlay">
+
+        <div class="panel">
+
+            <h1>과일 베기</h1>
+
+            <div class="desc">🍎 과일 베기 = +10점</div>
+            <div class="desc">💣 폭탄 클릭 = 생명 -1</div>
+            <div class="desc">⏰ 제한 시간 3분</div>
+
+            <button id="startBtn">게임 시작</button>
+
+            <div id="result"></div>
+
+        </div>
+
+    </div>
+
+</div>
+
+<script>
+/* =========================
+   HTML 요소 가져오기
+========================= */
+
+const game = document.getElementById("game");
+
+const scoreEl = document.getElementById("score");
+const lifeEl = document.getElementById("life");
+const timeEl = document.getElementById("time");
+
+const overlay = document.getElementById("overlay");
+const startBtn = document.getElementById("startBtn");
+const result = document.getElementById("result");
+
+const blade = document.getElementById("blade");
+
+/* =========================
+   게임 변수
+========================= */
+
+let score = 0;
+let life = 3;
+let time = 180;
+
+let gameRunning = false;
+
+let items = [];
+
+let spawnInterval;
+let timerInterval;
+let animationId;
+
+/* =========================
+   우주 별 만들기
+========================= */
+
+function createStars(){
+
+    const stars = document.getElementById("stars");
+
+    for(let i=0;i<140;i++){
+
+        const star = document.createElement("div");
+
+        star.classList.add("star");
+
+        const size = Math.random()*4;
+
+        star.style.width = size + "px";
+        star.style.height = size + "px";
+
+        star.style.left =
+            Math.random()*window.innerWidth + "px";
+
+        star.style.top =
+            Math.random()*window.innerHeight + "px";
+
+        star.style.animationDuration =
+            (Math.random()*3+1)+"s";
+
+        stars.appendChild(star);
+    }
+}
+
+createStars();
+
+/* =========================
+   점수판 업데이트
+========================= */
+
+function updateUI(){
+
+    scoreEl.textContent = score;
+
+    lifeEl.textContent = life;
+
+    timeEl.textContent = time;
+}
+
+/* =========================
+   과일 / 폭탄 생성
+========================= */
+
+function spawnItem(){
+
+    if(!gameRunning) return;
+
+    const item = document.createElement("div");
+
+    item.classList.add("item");
+
+    // 과일 확률 75%
+    const isFruit = Math.random() < 0.75;
+
+    if(isFruit){
+
+        item.classList.add("fruit");
+
+        const fruits = ["🍎","🍉","🍓","🍌","🍇","🍒"];
+
+        item.innerHTML =
+            fruits[Math.floor(Math.random()*fruits.length)];
+
+        item.dataset.type = "fruit";
+
+    }else{
+
+        item.classList.add("bomb");
+
+        item.innerHTML = "💣";
+
+        item.dataset.type = "bomb";
+    }
+
+    // 시작 위치
+    const startX =
+        Math.random() * (window.innerWidth - 100);
+
+    item.style.left = startX + "px";
+
+    item.style.top =
+        window.innerHeight + "px";
+
+    game.appendChild(item);
+
+    // 아이템 정보 저장
+    const data = {
+
+        el:item,
+
+        x:startX,
+
+        y:window.innerHeight,
+
+        speedY:-(Math.random()*7 + 12),
+
+        speedX:(Math.random()-0.5)*6,
+
+        gravity:0.25
+    };
+
+    items.push(data);
+
+    /* =========================
+       클릭하면 베기
+    ========================= */
+
+    item.addEventListener("mousedown",()=>{
+
+        if(!gameRunning) return;
+
+        item.classList.add("slice");
+
+        if(item.dataset.type === "fruit"){
+
+            score += 10;
+
+        }else{
+
+            life -= 1;
+
+            if(life <= 0){
+                endGame();
+            }
+        }
+
+        updateUI();
+
+        setTimeout(()=>{
+            item.remove();
+        },350);
+
+        items = items.filter(i => i.el !== item);
+    });
+}
+
+/* =========================
+   게임 루프
+========================= */
+
+function gameLoop(){
+
+    if(!gameRunning) return;
+
+    items.forEach((item,index)=>{
+
+        // 물리 이동
+        item.x += item.speedX;
+
+        item.y += item.speedY;
+
+        item.speedY += item.gravity;
+
+        item.el.style.left = item.x + "px";
+
+        item.el.style.top = item.y + "px";
+
+        // 화면 아래로 떨어지면 제거
+        if(item.y > window.innerHeight + 120){
+
+            item.el.remove();
+
+            items.splice(index,1);
+        }
+    });
+
+    animationId =
+        requestAnimationFrame(gameLoop);
+}
+
+/* =========================
+   게임 시작
+========================= */
+
+function startGame(){
+
+    score = 0;
+    life = 3;
+    time = 180;
+
+    updateUI();
+
+    gameRunning = true;
+
+    overlay.style.display = "none";
+
+    // 기존 아이템 제거
+    items.forEach(i => i.el.remove());
+
+    items = [];
+
+    // 생성 속도
+    spawnInterval =
+        setInterval(spawnItem,550);
+
+    // 타이머
+    timerInterval = setInterval(()=>{
+
+        time--;
+
+        updateUI();
+
+        if(time <= 0){
+
+            endGame();
+        }
+
+    },1000);
+
+    gameLoop();
+}
+
+/* =========================
+   게임 종료
+========================= */
+
+function endGame(){
+
+    gameRunning = false;
+
+    clearInterval(spawnInterval);
+
+    clearInterval(timerInterval);
+
+    cancelAnimationFrame(animationId);
+
+    // 최고 점수 저장
+    let best =
+        localStorage.getItem("fruitSliceBest") || 0;
+
+    if(score > best){
+
+        best = score;
+
+        localStorage.setItem("fruitSliceBest",best);
+    }
+
+    result.innerHTML =
+        `
+        🎮 게임 오버<br>
+        ⭐ 최종 점수 : <b>${score}</b><br>
+        🏆 최고 점수 : <b>${best}</b>
+        `;
+
+    overlay.style.display = "flex";
+}
+
+/* =========================
+   시작 버튼
+========================= */
+
+startBtn.addEventListener("click",startGame);
+
+/* =========================
+   마우스 칼 효과
+========================= */
+
+document.addEventListener("mousemove",(e)=>{
+
+    blade.style.left = e.clientX + "px";
+
+    blade.style.top = e.clientY + "px";
+});
+</script>
+
+</body>
+</html>
